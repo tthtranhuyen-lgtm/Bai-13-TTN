@@ -587,7 +587,7 @@ function loadVoices(){if(!('speechSynthesis' in window))return;const vs=window.s
 if('speechSynthesis' in window){loadVoices();window.speechSynthesis.onvoiceschanged=loadVoices;setTimeout(loadVoices,500);}
 function speak(text,rate){if(!('speechSynthesis' in window)){toast('⚠️ Trình duyệt không hỗ trợ đọc tiếng');return;}try{window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='zh-CN';u.rate=rate||speechRate;u.pitch=1.05;if(zhVoice)u.voice=zhVoice;window.speechSynthesis.speak(u);}catch(e){console.warn(e);}}
 
-const STORAGE_KEY='zh_review_bai13_v1';
+const STORAGE_KEY='zh_review_bai13_v2';
 const DEFAULT_STATE={learnedVocab:[],fillDone:[],timeDone:[],sortDone:[],writtenChars:[],gameHighScore:0,gamePlays:0,memoryBestMoves:null,memoryBestTime:null,memoryDone:false,whackDone:false,studentName:'',signature:''};
 let S=Object.assign({},DEFAULT_STATE);
 try{const raw=localStorage.getItem(STORAGE_KEY);if(raw)S=Object.assign({},DEFAULT_STATE,JSON.parse(raw));}catch(e){}
@@ -803,6 +803,7 @@ function stopBGM() {
   if(bgmInterval) clearInterval(bgmInterval);
 }
 
+// Hàm tạo 9 ô đập chuột và GẮN SỰ KIỆN CLICK NGAY TẠI ĐÂY
 function initWhackGrid() {
   const grid = $('#whackGrid');
   grid.innerHTML = '';
@@ -816,6 +817,42 @@ function initWhackGrid() {
         <div class="mouse-head"><div class="mouse-ear left"></div><div class="mouse-ear right"></div><div class="mouse-eye left"></div><div class="mouse-eye right"></div><div class="mouse-nose"></div></div>
       </div>
     `;
+    
+    // Gắn sự kiện click trực tiếp vào ô
+    hole.addEventListener('click', (e) => {
+      e.preventDefault();
+      if(!Whack.running || Whack.isPaused) return;
+      if(!hole.classList.contains('active')) return;
+      
+      // Hammer smash animation
+      hammer.classList.add('smash');
+      setTimeout(() => hammer.classList.remove('smash'), 100);
+      
+      // Lấy từ từ dataset
+      const clickedWord = hole.dataset.word;
+      
+      // Play smash effect
+      playSound('hit');
+      
+      // So sánh
+      let targetWord = getShortWord(Whack.target.hanzi);
+      
+      if (clickedWord === targetWord) {
+        Whack.score += 10;
+        playSound('correct');
+        speak(clickedWord);
+        hole.classList.remove('active');
+        nextWhackTarget();
+      } else {
+        Whack.score = Math.max(0, Whack.score - 5);
+        playSound('wrong');
+        hole.classList.add('shake');
+        setTimeout(() => hole.classList.remove('shake'), 300);
+        hole.classList.remove('active');
+      }
+      updateWhackHUD();
+    });
+    
     grid.appendChild(hole);
   }
 }
@@ -892,7 +929,7 @@ function popRandomMole() {
       board.style.fontSize = '20px';
   }
   board.textContent = word;
-  hole.dataset.word = word; // Lưu từ vào dataset để lấy chính xác khi click
+  hole.dataset.word = word;
   
   hole.classList.add('active');
   
@@ -943,45 +980,6 @@ stage.addEventListener('mousemove', moveHammer);
 stage.addEventListener('touchmove', moveHammer, {passive: false});
 stage.addEventListener('mouseenter', () => { if(Whack.running && !Whack.isPaused) hammer.style.display = 'block'; });
 stage.addEventListener('mouseleave', () => { hammer.style.display = 'none'; });
-
-document.querySelectorAll('.whack-hole').forEach(hole => {
-  // Dùng sự kiện click để tránh việc mousedown + touchstart kích hoạt 2 lần
-  const clickHandler = (e) => {
-    e.preventDefault();
-    if(!Whack.running || Whack.isPaused) return;
-    if(!hole.classList.contains('active')) return;
-    
-    // Hammer smash animation
-    hammer.classList.add('smash');
-    setTimeout(() => hammer.classList.remove('smash'), 100);
-    
-    // Lấy từ từ dataset
-    const clickedWord = hole.dataset.word;
-    
-    // Play smash effect
-    playSound('hit');
-    
-    // So sánh
-    let targetWord = getShortWord(Whack.target.hanzi);
-    
-    if (clickedWord === targetWord) {
-      Whack.score += 10;
-      playSound('correct');
-      speak(clickedWord);
-      hole.classList.remove('active');
-      nextWhackTarget();
-    } else {
-      Whack.score = Math.max(0, Whack.score - 5);
-      playSound('wrong');
-      hole.classList.add('shake');
-      setTimeout(() => hole.classList.remove('shake'), 300);
-      hole.classList.remove('active');
-    }
-    updateWhackHUD();
-  };
-  
-  hole.addEventListener('click', clickHandler);
-});
 
 function endWhackGame() {
   Whack.running = false;
@@ -1072,7 +1070,7 @@ $('#rName').addEventListener('input',e=>{S.studentName=e.target.value;saveState(
 
 /* ===== INIT ===== */
 function init(){
-  initWhackGrid();
+  initWhackGrid(); // Khởi tạo lưới đập chuột và gắn sự kiện
   renderVocab();renderFillExercises();renderTimeExercises();renderSortExercises();renderCharList();
   const first=WRITE_CHARS[0];currentChar=first.c;$('#wiHanzi').textContent=first.c;$('#wiPinyin').textContent=first.py;$('#wiVi').textContent=first.vi;loadWriter(first.c);
   $('#rName').value=S.studentName||'';
